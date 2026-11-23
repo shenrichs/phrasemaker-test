@@ -172,11 +172,11 @@ class PhrasingAnalysis:
         ordered = sorted(self.score.notes if notes is None else notes,
                          key=lambda note: note.onset_tick)
         ticks = [note.onset_tick for note in ordered]
-        segment_starts = self._measure_starts()[::4]
+        measure_starts = self._measure_starts()
         changes = []
         compatible = set(_KEY_SETS)
-        for index, start in enumerate(segment_starts):
-            end = (segment_starts[index + 1] if index + 1 < len(segment_starts)
+        for index, start in enumerate(measure_starts[:max(1, len(measure_starts) - 3)]):
+            end = (measure_starts[index + 4] if index + 4 < len(measure_starts)
                    else self.score.end_tick + 1)
             left, right = bisect_left(ticks, start), bisect_left(ticks, end)
             counts = [0] * 12
@@ -189,7 +189,7 @@ class PhrasingAnalysis:
             if matches:
                 shared = compatible & matches
                 if not shared:
-                    changes.append(SectionChange(start, index * 4 + 1, ("key",)))
+                    changes.append(SectionChange(start, index + 1, ("key",)))
                 compatible = shared or matches
         return tuple(changes)
 
