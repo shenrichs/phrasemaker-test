@@ -1,6 +1,9 @@
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
+from fractions import Fraction
+from math import ceil
 from pathlib import Path
+from statistics import median
 from typing import Protocol
 
 
@@ -20,12 +23,20 @@ class Tempo:
 
 
 @dataclass(frozen=True)
+class TimeSignature:
+    tick: int
+    numerator: int
+    denominator: int
+
+
+@dataclass(frozen=True)
 class Score:
     format: int
     ticks_per_quarter: int | None
     notes: tuple[Note, ...]
     end_tick: int
     tempos: tuple[Tempo, ...] = ()
+    time_signatures: tuple[TimeSignature, ...] = ()
 
 
 class MidiReader(Protocol):
@@ -39,6 +50,21 @@ class ContourPoint:
     onset_density: float
     pitch_slope: float
     density_slope: float
+
+
+@dataclass(frozen=True)
+class SectionChange:
+    tick: int
+    measure: int
+    indicators: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class MeasureFeatures:
+    tick: int
+    onset_density: float
+    average_pitch: float | None
+    register: float | None
 
 
 @dataclass(frozen=True)
@@ -64,13 +90,16 @@ class PhrasingAnalysis:
     def from_midi(cls, path: Path, reader: MidiReader) -> "PhrasingAnalysis":
         return cls(reader.read(path))
 
-    def analyze(self, notes: tuple[Note, ...] | None = None) -> tuple[ContourPoint, ...]:
+    def _onset_pitches(self, notes: tuple[Note, ...] | None) -> dict[int, int]:
         pitches = {}
         for note in self.score.notes if notes is None else notes:
             pitches[note.onset_tick] = max(
                 note.pitch, pitches.get(note.onset_tick, note.pitch)
             )
+        return pitches
 
+    def analyze(self, notes: tuple[Note, ...] | None = None) -> tuple[ContourPoint, ...]:
+        pitches = self._onset_pitches(notes)
         ticks = sorted(pitches)
         prefix = [0]
         for tick in ticks:
@@ -100,6 +129,61 @@ class PhrasingAnalysis:
                          slope(means, index), slope(densities, index))
             for index, tick in enumerate(ticks)
         )
+
+    def detect_sections(
+        self, notes: tuple[Note, ...] | None = None
+    ) -> tuple[SectionChange, ...]:
+        """Compare adjacent measures and report boundaries supported by two indicators."""
+        pitches = self._onset_pitches(notes)
+        ticks = sorted(pitches)
+        signatures = {0: TimeSignature(0, 4, 4)}
+        signatures.update((signature.tick, signature) for signature in self.score.time_signatures)
+        signature_ticks = sorted(signatures)
+
+        measures = []
+        for index, start in enumerate(signature_ticks):
+            signature = signatures[start]
+            if signature.numerator <= 0 or signature.denominator <= 0:
+                raise ValueError("Expected a positive time signature.")
+            stop = self.score.end_tick
+            if index + 1 < len(signature_ticks):
+                stop = min(stop, signature_ticks[index + 1])
+            measure_length = Fraction(
+                4 * self.ticks_per_quarter * signature.numerator, signature.denominator
+            )
+            measure_start = Fraction(start)
+            while measure_start < stop:
+                end = min(measure_start + measure_length, stop)
+                left = bisect_left(ticks, measure_start)
+                right = bisect_left(ticks, end)
+                measure_pitches = [pitches[tick] for tick in ticks[left:right]]
+                measures.append(MeasureFeatures(
+                    tick=ceil(measure_start),
+                    onset_density=len(measure_pitches) * self.ticks_per_quarter / float(end - measure_start),
+                    average_pitch=sum(measure_pitches) / len(measure_pitches) if measure_pitches else None,
+                    register=median(measure_pitches) if measure_pitches else None,
+                ))
+                measure_start = end
+
+        changes = []
+        recent = {}
+        for index, (previous, current) in enumerate(zip(measures, measures[1:]), start=1):
+            recent = {name: at for name, at in recent.items() if index - at <= 2}
+            density_difference = abs(current.onset_density - previous.onset_density)
+            if density_difference > 0 and density_difference >= 0.25 * previous.onset_density:
+                recent["onset_density"] = index
+            if previous.average_pitch is not None and current.average_pitch is not None:
+                difference = abs(current.average_pitch - previous.average_pitch)
+                if difference > 0 and difference >= 0.25 * previous.average_pitch:
+                    recent["average_pitch"] = index
+            if previous.register is not None and current.register is not None:
+                if abs(current.register - previous.register) >= 6:
+                    recent["register"] = index
+            if len(recent) >= 2:
+                boundary = min(recent.values())
+                changes.append(SectionChange(measures[boundary].tick, boundary + 1, tuple(recent)))
+                recent.clear()
+        return tuple(changes)
 
 
 @dataclass(frozen=True)
