@@ -170,14 +170,14 @@ class PhrasingAnalysis:
         for index, (previous, current) in enumerate(zip(measures, measures[1:]), start=1):
             recent = {name: at for name, at in recent.items() if index - at <= 2}
             density_difference = abs(current.onset_density - previous.onset_density)
-            if density_difference > 0 and density_difference >= 0.25 * previous.onset_density:
+            if density_difference > 0 and density_difference >= 0.50 * previous.onset_density:
                 recent["onset_density"] = index
             if previous.average_pitch is not None and current.average_pitch is not None:
                 difference = abs(current.average_pitch - previous.average_pitch)
-                if difference > 0 and difference >= 0.25 * previous.average_pitch:
+                if difference > 0 and difference >= 0.50 * previous.average_pitch:
                     recent["average_pitch"] = index
             if previous.register is not None and current.register is not None:
-                if abs(current.register - previous.register) >= 6:
+                if abs(current.register - previous.register) >= 9:
                     recent["register"] = index
             if len(recent) >= 2:
                 boundary = min(recent.values())
