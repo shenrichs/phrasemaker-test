@@ -209,6 +209,8 @@ class PerformanceShaper:
             tempo = max(opening_tempos, key=lambda event: event.tick).bpm if opening_tempos else 120.0
         if not 1 <= velocity <= 127 or tempo <= 0:
             raise ValueError("Expected a MIDI velocity from 1 to 127 and a positive tempo.")
+        velocity_floor = 20
+        velocity = max(velocity_floor, velocity)
 
         ticks = [note.onset_tick for note in ordered]
         sections = []
@@ -219,7 +221,7 @@ class PerformanceShaper:
             if not contour:
                 continue
             pitch = [point.pitch_slope - contour[0].pitch_slope for point in contour]
-            limits = [(127 - velocity) / delta if delta > 0 else (1 - velocity) / delta
+            limits = [(127 - velocity) / delta if delta > 0 else (velocity_floor - velocity) / delta
                       for delta in pitch if delta]
             gain = min(limits, default=0.0)
             velocities = tuple((point.tick, round(velocity + gain * delta))
