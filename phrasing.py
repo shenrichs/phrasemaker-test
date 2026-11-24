@@ -52,22 +52,6 @@ class ContourPoint:
 
 
 @dataclass(frozen=True)
-class SectionChange:
-    tick: int
-    measure: int
-    indicators: tuple[str, ...]
-
-
-# Natural minor plus the raised sixth and seventh used in melodic and harmonic minor.
-_SCALE_INTERVALS = ((0, 2, 4, 5, 7, 9, 11), (0, 2, 3, 5, 7, 8, 9, 10, 11))
-_KEY_SETS = tuple(
-    frozenset((tonic + interval) % 12 for interval in intervals)
-    for intervals in _SCALE_INTERVALS
-    for tonic in range(12)
-)
-
-
-@dataclass(frozen=True)
 class SectionPerformance:
     start_tick: int
     velocity_gain: float
@@ -165,33 +149,32 @@ class PhrasingAnalysis:
                 measure_start = end
         return measures
 
-    def detect_sections(
-        self, notes: tuple[Note, ...] | None = None
-    ) -> tuple[SectionChange, ...]:
-        """Start a section when no key matches all its classified segments."""
-        ordered = sorted(self.score.notes if notes is None else notes,
-                         key=lambda note: note.onset_tick)
-        ticks = [note.onset_tick for note in ordered]
-        measure_starts = self._measure_starts()
-        changes = []
-        compatible = set(_KEY_SETS)
-        for index, start in enumerate(measure_starts[:max(1, len(measure_starts) - 3)]):
-            end = (measure_starts[index + 4] if index + 4 < len(measure_starts)
-                   else self.score.end_tick + 1)
-            left, right = bisect_left(ticks, start), bisect_left(ticks, end)
-            counts = [0] * 12
-            for note in ordered[left:right]:
-                counts[note.pitch % 12] += 1
-            matches = {
-                key for key in _KEY_SETS
-                if right > left and 4 * sum(counts[pitch] for pitch in key) >= 3 * (right - left)
-            }
-            if matches:
-                shared = compatible & matches
-                if not shared:
-                    changes.append(SectionChange(start, index + 1, ("key",)))
-                compatible = shared or matches
-        return tuple(changes)
+    def section_starts(self, section_breaks: tuple[int, ...]) -> tuple[int, ...]:
+        """Map one-based section-start measures to ticks in score order."""
+        measures = self._measure_starts()
+        if any(type(measure) is not int or not 2 <= measure <= len(measures)
+               for measure in section_breaks):
+            raise ValueError(f"Section breaks must be whole measure numbers from 2 to {len(measures)}.")
+        return (0, *(measures[measure - 1] for measure in sorted(set(section_breaks))))
+
+    def prompt_section_breaks(self) -> tuple[int, ...]:
+        """Ask the user for section starts identified by reviewing the score."""
+        while True:
+            response = input(
+                "Enter the measure numbers where new sections start, "
+                "separated by commas (blank for one section): "
+            ).strip()
+            try:
+                breaks = tuple(int(value) for value in response.split(",")) if response else ()
+            except ValueError:
+                print("Enter whole measure numbers separated by commas.")
+                continue
+            try:
+                self.section_starts(breaks)
+            except ValueError as error:
+                print(error)
+                continue
+            return tuple(sorted(set(breaks)))
 
 
 @dataclass(frozen=True)
@@ -209,9 +192,11 @@ class PerformanceShaper:
 
     def shape_score(
         self, analysis: PhrasingAnalysis, notes: tuple[Note, ...] | None = None,
-        *, initial_velocity: int | None = None, initial_tempo: float | None = None,
+        *, section_breaks: tuple[int, ...] = (),
+        initial_velocity: int | None = None, initial_tempo: float | None = None,
     ) -> tuple[SectionPerformance, ...]:
         """Generate an onset-level performance with an unclipped velocity gain per section."""
+        starts = analysis.section_starts(section_breaks)
         ordered = sorted(analysis.score.notes if notes is None else notes,
                          key=lambda note: note.onset_tick)
         if not ordered:
@@ -226,7 +211,6 @@ class PerformanceShaper:
             raise ValueError("Expected a MIDI velocity from 1 to 127 and a positive tempo.")
 
         ticks = [note.onset_tick for note in ordered]
-        starts = [0, *(change.tick for change in analysis.detect_sections(tuple(ordered)))]
         sections = []
         for start, end in zip(starts, [*starts[1:], analysis.score.end_tick + 1]):
             left, right = bisect_left(ticks, start), bisect_left(ticks, end)
