@@ -195,7 +195,7 @@ class PerformanceShaper:
         *, section_breaks: tuple[int, ...] = (),
         initial_velocity: int | None = None, initial_tempo: float | None = None,
     ) -> tuple[SectionPerformance, ...]:
-        """Generate an onset-level performance with an unclipped velocity gain per section."""
+        """Shape velocity and tempo with the same gain, calculated for each section."""
         starts = analysis.section_starts(section_breaks)
         ordered = sorted(analysis.score.notes if notes is None else notes,
                          key=lambda note: note.onset_tick)
@@ -227,7 +227,7 @@ class PerformanceShaper:
             velocities = tuple((point.tick, round(velocity + gain * delta))
                                for point, delta in zip(contour, pitch))
             tempos = tuple(
-                Tempo(point.tick, max(min(1.0, tempo), tempo + self.tempo_gain *
+                Tempo(point.tick, max(min(1.0, tempo), tempo + gain *
                                       (point.density_slope - contour[0].density_slope)))
                 for point in contour
             )
