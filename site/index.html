@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhraseMaker | MIDI test site</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+<main>
+  <header>
+    <h1>PhraseMaker</h1>
+    <p>Shape the velocity and tempo of a Format 1 MIDI file. Processing happens in your browser.</p>
+  </header>
+  <form>
+    <label for="file">MIDI file</label>
+    <input id="file" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" required>
+    <div class="settings">
+      <label>Initial velocity<input name="velocity" type="number" min="1" max="127" value="65" required></label>
+      <label>Initial tempo (BPM)<input name="tempo" type="number" min="1" step="any" value="120" required></label>
+      <label>Tempo gain<input name="gain" type="number" step="any" value="3.5" required></label>
+    </div>
+    <label for="breaks">Section start measures</label>
+    <input id="breaks" name="breaks" type="text" placeholder="41, 83" aria-describedby="hint">
+    <small id="hint">Enter comma-separated measures, or leave blank for one section.</small>
+    <button type="submit">Generate MIDI</button>
+  </form>
+  <p id="status" role="status"></p>
+  <a id="download" hidden>Download processed MIDI</a>
+</main>
+</html>

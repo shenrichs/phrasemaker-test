@@ -1,7 +1,7 @@
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
 from fractions import Fraction
-from math import ceil
+from math import ceil, isfinite
 from pathlib import Path
 from typing import Protocol
 
@@ -195,7 +195,9 @@ class PerformanceShaper:
         *, section_breaks: tuple[int, ...] = (),
         initial_velocity: int | None = None, initial_tempo: float | None = None,
     ) -> tuple[SectionPerformance, ...]:
-        """Shape velocity and tempo with the same gain, calculated for each section."""
+        """Calculate velocity gain for each section and use the supplied tempo gain."""
+        if not isfinite(self.tempo_gain):
+            raise ValueError("Tempo gain must be a finite number.")
         starts = analysis.section_starts(section_breaks)
         ordered = sorted(analysis.score.notes if notes is None else notes,
                          key=lambda note: note.onset_tick)
@@ -223,15 +225,15 @@ class PerformanceShaper:
             pitch = [point.pitch_slope - contour[0].pitch_slope for point in contour]
             limits = [(127 - velocity) / delta if delta > 0 else (velocity_floor - velocity) / delta
                       for delta in pitch if delta]
-            gain = min(limits, default=0.0)
-            velocities = tuple((point.tick, round(velocity + gain * delta))
+            velocity_gain = min(limits, default=0.0)
+            velocities = tuple((point.tick, round(velocity + velocity_gain * delta))
                                for point, delta in zip(contour, pitch))
             tempos = tuple(
-                Tempo(point.tick, max(min(1.0, tempo), tempo + gain *
+                Tempo(point.tick, max(min(1.0, tempo), tempo + self.tempo_gain *
                                       (point.density_slope - contour[0].density_slope)))
                 for point in contour
             )
-            sections.append(SectionPerformance(start, gain, velocities, tempos))
+            sections.append(SectionPerformance(start, velocity_gain, velocities, tempos))
             velocity = velocities[-1][1]
             tempo = tempos[-1].bpm
         return tuple(sections)
