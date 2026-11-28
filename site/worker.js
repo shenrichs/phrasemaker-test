@@ -27,7 +27,7 @@ from export_midi import shape_midi
 try:
     result = shape_midi(bytes(midi), tempo_gain=gain, section_breaks=tuple(breaks),
                         initial_tempo=tempo, initial_velocity=velocity,
-                        scan_window_width=windowWidth)
+                        scan_window_width=windowWidth, beat_unit=beatUnit)
 except (AssertionError, IndexError, OverflowError, ZeroDivisionError):
     result = "Choose a valid Format 1 MIDI file."
 except ValueError as error:

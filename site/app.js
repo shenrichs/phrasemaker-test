@@ -3,8 +3,20 @@ const fileInput = document.querySelector("#file");
 const button = form.querySelector("button");
 const status = document.querySelector("#status");
 const download = document.querySelector("#download");
+const beatSlider = document.querySelector("#beat-unit");
+const beatUnits = ["eighth", "quarter", "dotted-quarter", "half"];
+const beatLabels = ["Eighth note", "Quarter note", "Dotted quarter note", "Half note"];
 let worker;
 let outputUrl;
+
+function updateBeatLabel() {
+  const label = beatLabels[beatSlider.valueAsNumber];
+  document.querySelector("#beat-value").value = label;
+  beatSlider.setAttribute("aria-valuetext", label);
+}
+
+beatSlider.addEventListener("input", updateBeatLabel);
+updateBeatLabel();
 
 function finish(message) {
   status.textContent = message;
@@ -55,6 +67,7 @@ form.addEventListener("submit", async (event) => {
       tempo: Number(settings.get("tempo")),
       gain: Number(settings.get("gain")),
       windowWidth: Number(settings.get("windowWidth")),
+      beatUnit: beatUnits[beatSlider.valueAsNumber],
     }, [midi]);
   } catch (error) {
     finish(error.message);

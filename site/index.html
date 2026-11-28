@@ -15,11 +15,17 @@
     <input id="file" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" required>
     <div class="settings">
       <label>Initial velocity<input name="velocity" type="number" min="1" max="127" value="65" required></label>
-      <label>Initial tempo (BPM)<input name="tempo" type="number" min="1" step="any" value="120" required></label>
+      <label>Initial tempo (quarter-note BPM)<input name="tempo" type="number" min="1" step="any" value="120" required></label>
       <label>Tempo gain<input name="gain" type="number" step="any" value="3.5" required></label>
       <label>Scan window width<input name="windowWidth" type="number" min="1" max="6" step="1" value="6" aria-describedby="window-hint" required>
-        <small id="window-hint">Quarter notes on each side of an onset.</small>
+        <small id="window-hint">Beats on each side of an onset.</small>
       </label>
+    </div>
+    <div class="beat-setting">
+      <label for="beat-unit">Beat unit <output id="beat-value" for="beat-unit">Quarter note</output></label>
+      <input id="beat-unit" name="beatUnit" type="range" min="0" max="3" step="1" value="1"
+             aria-valuetext="Quarter note" aria-describedby="beat-hint">
+      <small id="beat-hint">Choose the note value you count as one beat.</small>
     </div>
     <label for="breaks">Section start measures</label>
     <input id="breaks" name="breaks" type="text" placeholder="41, 83" aria-describedby="hint">

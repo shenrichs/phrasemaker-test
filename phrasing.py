@@ -70,10 +70,19 @@ class Adjustment:
 
 
 DEFAULT_SCAN_WINDOW_WIDTH = 6
+BEAT_LENGTHS = {
+    "eighth": 0.5,
+    "quarter": 1,
+    "dotted-quarter": 1.5,
+    "half": 2,
+}
 
 
 class PhrasingAnalysis:
-    def __init__(self, score: Score, *, scan_window_width: int = DEFAULT_SCAN_WINDOW_WIDTH):
+    def __init__(
+        self, score: Score, *, scan_window_width: int = DEFAULT_SCAN_WINDOW_WIDTH,
+        beat_unit: str = "quarter",
+    ):
         if type(scan_window_width) is not int or not 1 <= scan_window_width <= 6:
             raise ValueError("Scan window width must be a whole number from 1 to 6.")
         self.scan_window_width = scan_window_width
@@ -83,6 +92,9 @@ class PhrasingAnalysis:
             raise ValueError("Expected ticks-per-quarter MIDI timing.")
         self.score = score
         self.ticks_per_quarter = score.ticks_per_quarter
+        if beat_unit not in BEAT_LENGTHS:
+            raise ValueError("Choose a beat unit: eighth, quarter, dotted-quarter, or half.")
+        self.ticks_per_beat = self.ticks_per_quarter * BEAT_LENGTHS[beat_unit]
 
     @classmethod
     def from_midi(cls, path: Path, reader: MidiReader) -> "PhrasingAnalysis":
@@ -107,7 +119,7 @@ class PhrasingAnalysis:
             prefix.append(prefix[-1] + pitches[tick])
 
         end_tick = self.score.end_tick if end_tick is None else end_tick
-        radius = self.scan_window_width * self.ticks_per_quarter
+        radius = self.scan_window_width * self.ticks_per_beat
         means = []
         densities = []
         for tick in ticks:
@@ -117,13 +129,13 @@ class PhrasingAnalysis:
             right = bisect_right(ticks, end)
             count = right - left
             means.append((prefix[right] - prefix[left]) / count)
-            width = (end - start) / self.ticks_per_quarter
+            width = (end - start) / self.ticks_per_beat
             densities.append(count / width if width > 0 else 0.0)
 
         def slope(values: list[float], index: int) -> float:
             left = max(0, index - 1)
             right = min(len(ticks) - 1, index + 1)
-            beats = (ticks[right] - ticks[left]) / self.ticks_per_quarter
+            beats = (ticks[right] - ticks[left]) / self.ticks_per_beat
             return (values[right] - values[left]) / beats if beats else 0.0
 
         return tuple(

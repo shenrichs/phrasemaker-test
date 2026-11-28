@@ -9,7 +9,8 @@ from struct import pack, unpack
 
 
 from phrasing import (
-    DEFAULT_SCAN_WINDOW_WIDTH, Note, PhrasingAnalysis, PerformanceShaper, Score, Tempo, TimeSignature,
+    BEAT_LENGTHS, DEFAULT_SCAN_WINDOW_WIDTH, Note, PhrasingAnalysis, PerformanceShaper,
+    Score, Tempo, TimeSignature,
 )
 
 
@@ -142,9 +143,9 @@ def vary_note_timing(tracks, ticks_per_quarter, opening_tick):
 
 
 def shape_midi(data, *, tempo_gain, section_breaks=(), initial_tempo=None, initial_velocity=None,
-               scan_window_width=DEFAULT_SCAN_WINDOW_WIDTH):
+               scan_window_width=DEFAULT_SCAN_WINDOW_WIDTH, beat_unit="quarter"):
     header, tracks, score = read_midi(data)
-    analysis = PhrasingAnalysis(score, scan_window_width=scan_window_width)
+    analysis = PhrasingAnalysis(score, scan_window_width=scan_window_width, beat_unit=beat_unit)
     sections = PerformanceShaper(velocity_gain=1, tempo_gain=tempo_gain).shape_score(
         analysis, section_breaks=section_breaks,
         initial_tempo=initial_tempo, initial_velocity=initial_velocity,
@@ -197,7 +198,9 @@ def main():
     parser.add_argument('--initial-velocity', type=int, help='Opening MIDI velocity')
     parser.add_argument('--scan-window-width', type=int, choices=range(1, 7),
                         default=DEFAULT_SCAN_WINDOW_WIDTH,
-                        help='Quarter notes on each side of an onset (default: %(default)s)')
+                        help='Beats on each side of an onset (default: %(default)s)')
+    parser.add_argument('--beat-unit', choices=BEAT_LENGTHS, default='quarter',
+                        help='Note value counted as one beat (default: %(default)s)')
     args = parser.parse_args()
 
     try:
@@ -206,6 +209,7 @@ def main():
             section_breaks=tuple(args.section_breaks),
             initial_tempo=args.initial_tempo, initial_velocity=args.initial_velocity,
             scan_window_width=args.scan_window_width,
+            beat_unit=args.beat_unit,
         )
         with args.destination.open('xb') as output:
             output.write(data)
