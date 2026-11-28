@@ -19,18 +19,19 @@ self.onmessage = async ({ data }) => {
       throw error;
     });
     const python = await runtime;
-    const scope = python.toPy({ ...data, midi: new Uint8Array(data.midi) });
+    const scope = python.toPy(new Map(Object.entries({ ...data, midi: new Uint8Array(data.midi) })));
     try {
       const output = python.runPython(`
 from export_midi import shape_midi
 
 try:
-    shape_midi(bytes(midi), tempo_gain=gain, section_breaks=tuple(breaks),
-               initial_tempo=tempo, initial_velocity=velocity)
+    result = shape_midi(bytes(midi), tempo_gain=gain, section_breaks=tuple(breaks),
+                        initial_tempo=tempo, initial_velocity=velocity)
 except (AssertionError, IndexError, OverflowError, ZeroDivisionError):
-    "Choose a valid Format 1 MIDI file."
+    result = "Choose a valid Format 1 MIDI file."
 except ValueError as error:
-    str(error)
+    result = str(error)
+result
 `, { globals: scope });
       if (typeof output === "string") {
         self.postMessage({ error: output });
