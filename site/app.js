@@ -3,19 +3,8 @@ const fileInput = document.querySelector("#file");
 const button = form.querySelector("button");
 const status = document.querySelector("#status");
 const download = document.querySelector("#download");
-const meterSlider = document.querySelector("#time-signature");
-const timeSignatures = ["3/4", "6/8", "3/8", "2/4", "4/4", "2/2"];
 let worker;
 let outputUrl;
-
-function updateMeterLabel() {
-  const label = timeSignatures[meterSlider.valueAsNumber];
-  document.querySelector("#meter-value").value = label;
-  meterSlider.setAttribute("aria-valuetext", label);
-}
-
-meterSlider.addEventListener("input", updateMeterLabel);
-updateMeterLabel();
 
 function finish(message) {
   status.textContent = message;
@@ -66,7 +55,7 @@ form.addEventListener("submit", async (event) => {
       tempo: Number(settings.get("tempo")),
       gain: Number(settings.get("gain")),
       windowWidth: Number(settings.get("windowWidth")),
-      timeSignature: timeSignatures[meterSlider.valueAsNumber],
+      timeSignature: settings.get("timeSignature"),
     }, [midi]);
   } catch (error) {
     finish(error.message);

@@ -20,12 +20,17 @@
       <label>Scan window width<input name="windowWidth" type="number" min="1" max="6" step="1" value="6" aria-describedby="window-hint" required>
         <small id="window-hint">Beats on each side of an onset.</small>
       </label>
-    </div>
-    <div class="beat-setting">
-      <label for="time-signature">Time signature <output id="meter-value" for="time-signature">4/4</output></label>
-      <input id="time-signature" name="timeSignature" type="range" min="0" max="5" step="1" value="4"
-             aria-valuetext="4/4" aria-describedby="meter-hint">
-      <small id="meter-hint">Applies to the entire file and determines where measures start.</small>
+      <label>Time signature
+        <select name="timeSignature" aria-describedby="meter-hint" required>
+          <option>3/4</option>
+          <option>6/8</option>
+          <option>3/8</option>
+          <option>2/4</option>
+          <option selected>4/4</option>
+          <option>2/2</option>
+        </select>
+        <small id="meter-hint">Applies to the entire file.</small>
+      </label>
     </div>
     <label for="breaks">Section start measures</label>
     <input id="breaks" name="breaks" type="text" placeholder="41, 83" aria-describedby="hint">
