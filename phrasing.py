@@ -69,8 +69,14 @@ class Adjustment:
         return min(127, max(1, round(original_velocity + self.velocity_delta)))
 
 
+DEFAULT_SCAN_WINDOW_WIDTH = 6
+
+
 class PhrasingAnalysis:
-    def __init__(self, score: Score):
+    def __init__(self, score: Score, *, scan_window_width: int = DEFAULT_SCAN_WINDOW_WIDTH):
+        if type(scan_window_width) is not int or not 1 <= scan_window_width <= 6:
+            raise ValueError("Scan window width must be a whole number from 1 to 6.")
+        self.scan_window_width = scan_window_width
         if score.format != 1:
             raise ValueError("Expected a Format 1 MIDI file.")
         if score.ticks_per_quarter is None or score.ticks_per_quarter <= 0:
@@ -101,7 +107,7 @@ class PhrasingAnalysis:
             prefix.append(prefix[-1] + pitches[tick])
 
         end_tick = self.score.end_tick if end_tick is None else end_tick
-        radius = 6 * self.ticks_per_quarter
+        radius = self.scan_window_width * self.ticks_per_quarter
         means = []
         densities = []
         for tick in ticks:

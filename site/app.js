@@ -54,6 +54,7 @@ form.addEventListener("submit", async (event) => {
       velocity: Number(settings.get("velocity")),
       tempo: Number(settings.get("tempo")),
       gain: Number(settings.get("gain")),
+      windowWidth: Number(settings.get("windowWidth")),
     }, [midi]);
   } catch (error) {
     finish(error.message);

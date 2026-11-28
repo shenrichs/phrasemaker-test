@@ -8,7 +8,9 @@ from random import Random
 from struct import pack, unpack
 
 
-from phrasing import Note, PhrasingAnalysis, PerformanceShaper, Score, Tempo, TimeSignature
+from phrasing import (
+    DEFAULT_SCAN_WINDOW_WIDTH, Note, PhrasingAnalysis, PerformanceShaper, Score, Tempo, TimeSignature,
+)
 
 
 def read_vlq(stream):
@@ -139,9 +141,10 @@ def vary_note_timing(tracks, ticks_per_quarter, opening_tick):
     return adjusted
 
 
-def shape_midi(data, *, tempo_gain, section_breaks=(), initial_tempo=None, initial_velocity=None):
+def shape_midi(data, *, tempo_gain, section_breaks=(), initial_tempo=None, initial_velocity=None,
+               scan_window_width=DEFAULT_SCAN_WINDOW_WIDTH):
     header, tracks, score = read_midi(data)
-    analysis = PhrasingAnalysis(score)
+    analysis = PhrasingAnalysis(score, scan_window_width=scan_window_width)
     sections = PerformanceShaper(velocity_gain=1, tempo_gain=tempo_gain).shape_score(
         analysis, section_breaks=section_breaks,
         initial_tempo=initial_tempo, initial_velocity=initial_velocity,
@@ -192,6 +195,9 @@ def main():
     parser.add_argument('--tempo-gain', type=float, required=True,
                         help='Scale of tempo variation (0 keeps the opening tempo)')
     parser.add_argument('--initial-velocity', type=int, help='Opening MIDI velocity')
+    parser.add_argument('--scan-window-width', type=int, choices=range(1, 7),
+                        default=DEFAULT_SCAN_WINDOW_WIDTH,
+                        help='Quarter notes on each side of an onset (default: %(default)s)')
     args = parser.parse_args()
 
     try:
@@ -199,6 +205,7 @@ def main():
             args.source.read_bytes(), tempo_gain=args.tempo_gain,
             section_breaks=tuple(args.section_breaks),
             initial_tempo=args.initial_tempo, initial_velocity=args.initial_velocity,
+            scan_window_width=args.scan_window_width,
         )
         with args.destination.open('xb') as output:
             output.write(data)
