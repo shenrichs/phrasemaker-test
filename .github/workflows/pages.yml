@@ -2,6 +2,7 @@ name: Deploy PhraseMaker test site
 on:
   push:
     branches: [codex/section-detection]
+  workflow_dispatch:
 permissions:
   contents: read
   pages: write
@@ -11,6 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
+    if: github.repository == 'shenrichs/phrasemaker-test'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
