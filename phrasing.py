@@ -1,7 +1,7 @@
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, replace
 from fractions import Fraction
-from math import ceil, isfinite
+from math import ceil
 from pathlib import Path
 from typing import Protocol
 
@@ -205,7 +205,11 @@ class PhrasingAnalysis:
 @dataclass(frozen=True)
 class PerformanceShaper:
     velocity_gain: float
-    tempo_gain: float
+    tempo_gain: int
+
+    def __post_init__(self):
+        if type(self.tempo_gain) is not int or self.tempo_gain < 0:
+            raise ValueError("Tempo gain must be a whole number of zero or greater.")
 
     def shape(self, contour: tuple[ContourPoint, ...]) -> tuple[Adjustment, ...]:
         return tuple(
@@ -221,8 +225,6 @@ class PerformanceShaper:
         initial_velocity: int | None = None, initial_tempo: float | None = None,
     ) -> tuple[SectionPerformance, ...]:
         """Calculate velocity gain for each section and use the supplied tempo gain."""
-        if not isfinite(self.tempo_gain):
-            raise ValueError("Tempo gain must be a finite number.")
         starts = analysis.section_starts(section_breaks)
         ordered = sorted(analysis.score.notes if notes is None else notes,
                          key=lambda note: note.onset_tick)

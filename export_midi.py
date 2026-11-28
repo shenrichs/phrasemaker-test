@@ -201,7 +201,7 @@ def main():
     parser.add_argument('--section-breaks', nargs='*', type=int, default=(),
                         help='One-based measures where new sections start')
     parser.add_argument('--initial-tempo', type=float, help='Opening tempo in BPM')
-    parser.add_argument('--tempo-gain', type=float, required=True,
+    parser.add_argument('--tempo-gain', type=int, required=True,
                         help='Scale of tempo variation (0 keeps the opening tempo)')
     parser.add_argument('--initial-velocity', type=int, help='Opening MIDI velocity')
     parser.add_argument('--scan-window-width', type=int, choices=range(1, 7),
