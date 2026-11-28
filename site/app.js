@@ -3,20 +3,19 @@ const fileInput = document.querySelector("#file");
 const button = form.querySelector("button");
 const status = document.querySelector("#status");
 const download = document.querySelector("#download");
-const beatSlider = document.querySelector("#beat-unit");
-const beatUnits = ["eighth", "quarter", "dotted-quarter", "half"];
-const beatLabels = ["Eighth note", "Quarter note", "Dotted quarter note", "Half note"];
+const meterSlider = document.querySelector("#time-signature");
+const timeSignatures = ["3/4", "6/8", "3/8", "2/4", "4/4", "2/2"];
 let worker;
 let outputUrl;
 
-function updateBeatLabel() {
-  const label = beatLabels[beatSlider.valueAsNumber];
-  document.querySelector("#beat-value").value = label;
-  beatSlider.setAttribute("aria-valuetext", label);
+function updateMeterLabel() {
+  const label = timeSignatures[meterSlider.valueAsNumber];
+  document.querySelector("#meter-value").value = label;
+  meterSlider.setAttribute("aria-valuetext", label);
 }
 
-beatSlider.addEventListener("input", updateBeatLabel);
-updateBeatLabel();
+meterSlider.addEventListener("input", updateMeterLabel);
+updateMeterLabel();
 
 function finish(message) {
   status.textContent = message;
@@ -67,7 +66,7 @@ form.addEventListener("submit", async (event) => {
       tempo: Number(settings.get("tempo")),
       gain: Number(settings.get("gain")),
       windowWidth: Number(settings.get("windowWidth")),
-      beatUnit: beatUnits[beatSlider.valueAsNumber],
+      timeSignature: timeSignatures[meterSlider.valueAsNumber],
     }, [midi]);
   } catch (error) {
     finish(error.message);

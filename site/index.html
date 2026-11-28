@@ -22,10 +22,10 @@
       </label>
     </div>
     <div class="beat-setting">
-      <label for="beat-unit">Beat unit <output id="beat-value" for="beat-unit">Quarter note</output></label>
-      <input id="beat-unit" name="beatUnit" type="range" min="0" max="3" step="1" value="1"
-             aria-valuetext="Quarter note" aria-describedby="beat-hint">
-      <small id="beat-hint">Choose the note value you count as one beat.</small>
+      <label for="time-signature">Time signature <output id="meter-value" for="time-signature">4/4</output></label>
+      <input id="time-signature" name="timeSignature" type="range" min="0" max="5" step="1" value="4"
+             aria-valuetext="4/4" aria-describedby="meter-hint">
+      <small id="meter-hint">Applies to the entire file and determines where measures start.</small>
     </div>
     <label for="breaks">Section start measures</label>
     <input id="breaks" name="breaks" type="text" placeholder="41, 83" aria-describedby="hint">

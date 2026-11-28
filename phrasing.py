@@ -1,5 +1,5 @@
 from bisect import bisect_left, bisect_right
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from math import ceil, isfinite
 from pathlib import Path
@@ -70,18 +70,20 @@ class Adjustment:
 
 
 DEFAULT_SCAN_WINDOW_WIDTH = 6
-BEAT_LENGTHS = {
-    "eighth": 0.5,
-    "quarter": 1,
-    "dotted-quarter": 1.5,
-    "half": 2,
+TIME_SIGNATURES = {
+    "3/4": (3, 4),
+    "6/8": (6, 8),
+    "3/8": (3, 8),
+    "2/4": (2, 4),
+    "4/4": (4, 4),
+    "2/2": (2, 2),
 }
 
 
 class PhrasingAnalysis:
     def __init__(
         self, score: Score, *, scan_window_width: int = DEFAULT_SCAN_WINDOW_WIDTH,
-        beat_unit: str = "quarter",
+        time_signature: str | None = None,
     ):
         if type(scan_window_width) is not int or not 1 <= scan_window_width <= 6:
             raise ValueError("Scan window width must be a whole number from 1 to 6.")
@@ -90,11 +92,16 @@ class PhrasingAnalysis:
             raise ValueError("Expected a Format 1 MIDI file.")
         if score.ticks_per_quarter is None or score.ticks_per_quarter <= 0:
             raise ValueError("Expected ticks-per-quarter MIDI timing.")
+        if time_signature is not None:
+            if time_signature not in TIME_SIGNATURES:
+                raise ValueError(f"Choose a time signature: {', '.join(TIME_SIGNATURES)}.")
+            numerator, denominator = TIME_SIGNATURES[time_signature]
+            score = replace(score, time_signatures=(TimeSignature(0, numerator, denominator),))
+        else:
+            denominator = 4
         self.score = score
         self.ticks_per_quarter = score.ticks_per_quarter
-        if beat_unit not in BEAT_LENGTHS:
-            raise ValueError("Choose a beat unit: eighth, quarter, dotted-quarter, or half.")
-        self.ticks_per_beat = self.ticks_per_quarter * BEAT_LENGTHS[beat_unit]
+        self.ticks_per_beat = self.ticks_per_quarter * 4 / denominator
 
     @classmethod
     def from_midi(cls, path: Path, reader: MidiReader) -> "PhrasingAnalysis":

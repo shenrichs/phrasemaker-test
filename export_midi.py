@@ -9,7 +9,7 @@ from struct import pack, unpack
 
 
 from phrasing import (
-    BEAT_LENGTHS, DEFAULT_SCAN_WINDOW_WIDTH, Note, PhrasingAnalysis, PerformanceShaper,
+    DEFAULT_SCAN_WINDOW_WIDTH, TIME_SIGNATURES, Note, PhrasingAnalysis, PerformanceShaper,
     Score, Tempo, TimeSignature,
 )
 
@@ -143,14 +143,15 @@ def vary_note_timing(tracks, ticks_per_quarter, opening_tick):
 
 
 def shape_midi(data, *, tempo_gain, section_breaks=(), initial_tempo=None, initial_velocity=None,
-               scan_window_width=DEFAULT_SCAN_WINDOW_WIDTH, beat_unit="quarter"):
+               scan_window_width=DEFAULT_SCAN_WINDOW_WIDTH, time_signature=None):
     header, tracks, score = read_midi(data)
-    analysis = PhrasingAnalysis(score, scan_window_width=scan_window_width, beat_unit=beat_unit)
+    analysis = PhrasingAnalysis(score, scan_window_width=scan_window_width,
+                                time_signature=time_signature)
     sections = PerformanceShaper(velocity_gain=1, tempo_gain=tempo_gain).shape_score(
         analysis, section_breaks=section_breaks,
         initial_tempo=initial_tempo, initial_velocity=initial_velocity,
     )
-    if not sections:
+    if not sections and time_signature is None:
         return data
 
     velocities = dict(pair for section in sections for pair in section.velocities)
@@ -164,14 +165,21 @@ def shape_midi(data, *, tempo_gain, section_breaks=(), initial_tempo=None, initi
                     "Adjust the initial tempo or tempo gain."
                 )
             tempo_events.append((point.tick, b'\xff\x51\x03' + microseconds.to_bytes(3, 'big')))
-    if tempo_events[0][0] > 0:
+    if tempo_events and tempo_events[0][0] > 0:
         tempo_events.insert(0, (0, tempo_events[0][1]))
 
     shaped_tracks = []
     for index, track in enumerate(tracks):
         events = []
+        if index == 0 and time_signature is not None:
+            numerator, denominator = TIME_SIGNATURES[time_signature]
+            event = b'\xff\x58\x04' + bytes((numerator, denominator.bit_length() - 1,
+                                              96 // denominator, 8))
+            events.append((0, event))
         for tick, event in track[:-1]:
-            if event.startswith(b'\xff\x51'):
+            if tempo_events and event.startswith(b'\xff\x51'):
+                continue
+            if time_signature is not None and event.startswith(b'\xff\x58'):
                 continue
             if event[0] >> 4 == 9 and event[2]:
                 event = event[:2] + bytes((velocities[tick],))
@@ -181,8 +189,8 @@ def shape_midi(data, *, tempo_gain, section_breaks=(), initial_tempo=None, initi
             events.sort(key=lambda pair: pair[0])
         shaped_tracks.append([*events, track[-1]])
 
-    opening_tick = min(velocities)
-    adjusted = vary_note_timing(shaped_tracks, analysis.ticks_per_quarter, opening_tick)
+    adjusted = (vary_note_timing(shaped_tracks, analysis.ticks_per_quarter, min(velocities))
+                if velocities else shaped_tracks)
     return chunk(b'MThd', header) + b''.join(encode_track(track) for track in adjusted)
 
 
@@ -199,8 +207,8 @@ def main():
     parser.add_argument('--scan-window-width', type=int, choices=range(1, 7),
                         default=DEFAULT_SCAN_WINDOW_WIDTH,
                         help='Beats on each side of an onset (default: %(default)s)')
-    parser.add_argument('--beat-unit', choices=BEAT_LENGTHS, default='quarter',
-                        help='Note value counted as one beat (default: %(default)s)')
+    parser.add_argument('--time-signature', choices=TIME_SIGNATURES,
+                        help='Meter used for analysis, section numbering, and MIDI output')
     args = parser.parse_args()
 
     try:
@@ -209,7 +217,7 @@ def main():
             section_breaks=tuple(args.section_breaks),
             initial_tempo=args.initial_tempo, initial_velocity=args.initial_velocity,
             scan_window_width=args.scan_window_width,
-            beat_unit=args.beat_unit,
+            time_signature=args.time_signature,
         )
         with args.destination.open('xb') as output:
             output.write(data)
